@@ -1,6 +1,13 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app import models
+from app.db import Base, engine, get_db
+
+# Create database tables in PostgreSQL if they do not exist yet
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="AI-SRE")
 
@@ -29,3 +36,32 @@ def health():
 @app.post("/echo")
 def echo(payload: MessagePayload):
     return {"reply": f"Backend received: {payload.message}", "status": "ok"}
+
+
+# Request schema for logging a new incident
+class IncidentCreate(BaseModel):
+    source: str = "sentinel"
+    endpoint: str
+    observed_latency_ms: float
+    z_score: float = 0.0
+
+
+# (GET) List all recorded incidents (newest first)
+@app.get("/incidents")
+def list_incidents(db: Session = Depends(get_db)):
+    return db.query(models.Incident).order_by(models.Incident.id.desc()).all()
+
+
+# (POST) Record a new incident into PostgreSQL
+@app.post("/incidents")
+def create_incident(payload: IncidentCreate, db: Session = Depends(get_db)):
+    incident = models.Incident(
+        source=payload.source,
+        endpoint=payload.endpoint,
+        observed_latency_ms=payload.observed_latency_ms,
+        z_score=payload.z_score,
+    )
+    db.add(incident)
+    db.commit()
+    db.refresh(incident)
+    return incident
