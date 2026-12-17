@@ -3,7 +3,7 @@ name: AETHELGARD
 services:
   # 3. Starts the isolated PostgreSQL 16 container on port 5433
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: aethelgard_ops
     environment:
       POSTGRES_USER: postgres
